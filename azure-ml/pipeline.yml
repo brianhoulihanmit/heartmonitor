@@ -1,0 +1,57 @@
+# Azure ML Pipeline YAML for Heart Rate Model Training
+# This pipeline:
+# 1. Reads CSV files from Blob Storage
+# 2. Converts to Parquet format
+# 3. Stores in ADLS
+# 4. Trains the model
+# 5. Converts to TFLite
+# 6. Uploads to Blob Storage
+
+$schema: https://azuremlschemas.azureedge.net/latest/pipelineJob.schema.json
+type: pipeline
+
+display_name: heart_rate_fatigue_training_pipeline
+description: Pipeline to train heart rate fatigue detection model
+
+settings:
+  default_compute: azureml:cpu-cluster
+
+jobs:
+  convert_csv_to_parquet:
+    type: command
+    display_name: Convert CSV to Parquet
+    command: |
+      python convert_csv_to_parquet.py \
+        --input-container workout-data \
+        --output-adls-path /workout-data/parquet/
+    environment: azureml:python-env:1
+    inputs:
+      input_data:
+        type: uri_folder
+        path: azureml://datastores/blob_storage/paths/workout-data/
+    outputs:
+      parquet_data:
+        type: uri_folder
+        path: azureml://datastores/adls/paths/workout-data/parquet/
+
+  train_model:
+    type: command
+    display_name: Train Model
+    command: |
+      python train_model.py \
+        --adls-path ${{parent.outputs.parquet_data}} \
+        --output-dir ./outputs \
+        --epochs 50 \
+        --batch-size 32 \
+        --blob-connection-string ${{parent.inputs.blob_connection_string}} \
+        --blob-container models
+    environment: azureml:python-env:1
+    inputs:
+      training_data:
+        type: uri_folder
+        path: ${{parent.jobs.convert_csv_to_parquet.outputs.parquet_data}}
+    outputs:
+      model:
+        type: uri_folder
+        path: azureml://datastores/blob_storage/paths/models/
+

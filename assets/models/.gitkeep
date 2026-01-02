@@ -1,0 +1,4 @@
+# Place TensorFlow Lite model files here
+# The app expects model.tflite for initial loading
+# Models can also be downloaded from Azure using the "Get Latest Model" button
+
